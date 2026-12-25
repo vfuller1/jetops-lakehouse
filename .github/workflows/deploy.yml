@@ -18,7 +18,6 @@ on:
       - "outputs.tf"
       - "providers.tf"
       - "registry-ACR.tf"
-      - "rycrawl_test_server.tf"
       - "sql_private_endpoint.tf"
       - "variable.tf"
       - ".terraform.lock.hcl"
@@ -78,11 +77,9 @@ jobs:
     - name: Terraform Plan
       run: terraform plan
       env:
-        TF_VAR_rycrawl_admin_password: ${{ secrets.RYCRAWL_ADMIN_PASSWORD }}
         TF_VAR_sql_admin_password: ${{ secrets.SQL_ADMIN_PASSWORD }}
 
     - name: Terraform Apply
       run: terraform apply -auto-approve
       env:
-        TF_VAR_rycrawl_admin_password: ${{ secrets.RYCRAWL_ADMIN_PASSWORD }}
         TF_VAR_sql_admin_password: ${{ secrets.SQL_ADMIN_PASSWORD }}

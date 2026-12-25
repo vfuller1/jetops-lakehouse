@@ -1,16 +1,3 @@
-# Admin username for Rycrawl test server
-variable "rycrawl_admin_username" {
-  description = "Admin username for the Rycrawl Windows Server VM"
-  type        = string
-  default     = "rycrawladmin"
-}
-
-# Admin password for Rycrawl test server
-variable "rycrawl_admin_password" {
-  description = "Admin password for the Rycrawl Windows Server VM"
-  type        = string
-  sensitive   = true
-}
 variable "resource_group_name" {
   description = "The name of the resource group for Aviator Core"
   type        = string
