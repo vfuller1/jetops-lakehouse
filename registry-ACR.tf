@@ -1,8 +1,8 @@
 # Create the Azure Container Registry
 resource "azurerm_container_registry" "acr" {
   name                = "aviatoracrjetops01"
-  resource_group_name = "rg-aviator-core-prod"
-  location            = "East US 2"
+  resource_group_name = azurerm_resource_group.aviator.name
+  location            = azurerm_resource_group.aviator.location
   sku                 = "Basic"
   admin_enabled       = true
 }

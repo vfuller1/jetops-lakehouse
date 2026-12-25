@@ -18,7 +18,6 @@ on:
       - "outputs.tf"
       - "providers.tf"
       - "registry-ACR.tf"
-      - "sql_private_endpoint.tf"
       - "variable.tf"
       - ".terraform.lock.hcl"
       - ".github/workflows/deploy.yml"

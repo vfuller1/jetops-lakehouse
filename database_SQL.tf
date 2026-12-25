@@ -4,7 +4,9 @@ data "azurerm_client_config" "current" {}
 resource "azurerm_mssql_server" "aviator_sql" {
   name                         = "sql-server-aviator-jetops01"
   resource_group_name          = azurerm_resource_group.aviator.name
-  location                     = azurerm_resource_group.aviator.location
+  # Separate region: new subscriptions can be blocked from creating SQL servers
+  # in some regions. The private endpoint below stays in the VNet's region.
+  location                     = coalesce(var.sql_location, azurerm_resource_group.aviator.location)
   version                      = "12.0"
   administrator_login          = "aviatoradmin"
   administrator_login_password = var.sql_admin_password

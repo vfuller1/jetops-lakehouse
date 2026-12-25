@@ -10,6 +10,12 @@ variable "location" {
   default     = "eastus2" 
 }
 
+variable "sql_location" {
+  description = "Region for the Azure SQL server. Defaults to var.location; set this when SQL provisioning is restricted there."
+  type        = string
+  default     = null
+}
+
 # UPDATED: Matches the Tenant ID from your portal screenshot
 variable "tenant_id" {
   description = "The Azure Tenant ID for Entra ID authentication"

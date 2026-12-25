@@ -57,7 +57,6 @@ $rootTargets = @(
     "azurerm_private_dns_zone.sql_dns",
     "azurerm_private_dns_zone_virtual_network_link.sql_dns_link",
     "azurerm_private_endpoint.sql_endpoint",
-    "azurerm_private_endpoint.sql_private_endpoint",
     "azurerm_role_assignment.acr_pull",
     "azurerm_role_assignment.aks_to_acr",
     "azurerm_role_assignment.sql_reader",

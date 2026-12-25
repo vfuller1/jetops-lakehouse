@@ -1,8 +1,8 @@
 # Managed Identity for AKS Workload Identity
 resource "azurerm_user_assigned_identity" "aviator_app_identity" {
   name                = "aviator-app-identity"
-  resource_group_name = "rg-aviator-core-prod"
-  location            = "eastus2"
+  resource_group_name = azurerm_resource_group.aviator.name
+  location            = azurerm_resource_group.aviator.location
 }
 
 # Assign AcrPull role for ACR access
