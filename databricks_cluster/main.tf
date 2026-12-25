@@ -9,10 +9,12 @@ terraform {
   }
 
   backend "azurerm" {
-    resource_group_name   = "rg-jetops-terraform-state"
-    storage_account_name  = "stjetopsstate001"
+    resource_group_name   = "rg-jetops-tfstate-rebuild"
+    storage_account_name  = "stjetopstf9260b4e3"
     container_name        = "tfstate"
     key                   = "databricks-cluster.tfstate"
+    # The state account has shared-key access disabled, so authenticate with Entra ID.
+    use_azuread_auth      = true
   }
 }
 

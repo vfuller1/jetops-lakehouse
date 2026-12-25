@@ -18,7 +18,7 @@ Example: `rg-jetops-prod-state`
 ### 1. Resource Groups
 | Resource | Name | Purpose |
 |----------|------|---------|
-| RG - Terraform State | `rg-jetops-terraform-state` | Backend state management |
+| RG - Terraform State | `rg-jetops-tfstate-rebuild` | Backend state management |
 | RG - Core Platform | `rg-jetops-prod-core` | AKS, networking, core services |
 | RG - Data | `rg-jetops-prod-data` | SQL Database, storage |
 | RG - Monitoring | `rg-jetops-prod-monitoring` | Log Analytics, App Insights |
@@ -28,7 +28,7 @@ Example: `rg-jetops-prod-state`
 ### 2. Storage Accounts (Terraform Backend)
 | Resource | Name | Purpose |
 |----------|------|---------|
-| Storage Account | `stjetopsstate001` | Terraform state (globally unique) |
+| Storage Account | `stjetopstf9260b4e3` | Terraform state (globally unique) |
 | Blob Container | `tfstate` | State files container |
 
 **Note:** Storage account names are globally unique, no hyphens allowed
@@ -117,8 +117,8 @@ locals {
 
 ## Deployment Order
 
-1. **Resource Group:** `rg-jetops-terraform-state`
-2. **Storage Account:** `stjetopsstate001`
+1. **Resource Group:** `rg-jetops-tfstate-rebuild`
+2. **Storage Account:** `stjetopstf9260b4e3`
 3. **Update Terraform Backend configuration**
 4. **Create remaining RGs and resources**
 

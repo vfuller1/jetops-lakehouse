@@ -1,3 +1,5 @@
+data "azurerm_client_config" "current" {}
+
 # Azure SQL Logical Server
 resource "azurerm_mssql_server" "aviator_sql" {
   name                         = "sql-server-aviator-jetops01"
@@ -11,7 +13,7 @@ resource "azurerm_mssql_server" "aviator_sql" {
   # ADDED: This enables Microsoft Entra authentication for the server
   azuread_administrator {
     login_username = "vfuller100_outlook.com#EXT#@vfuller100outlook.onmicrosoft.com"
-    object_id      = "5ef08eb8-8ed2-49b3-8eb2-46fba1215518"
+    object_id      = coalesce(var.sql_entra_admin_object_id, data.azurerm_client_config.current.object_id)
     tenant_id      = var.tenant_id
   }
 }

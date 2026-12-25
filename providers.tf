@@ -10,10 +10,12 @@ terraform {
 
   # This block keeps your local environment in sync with Azure and GitHub
   backend "azurerm" {
-    resource_group_name   = "rg-jetops-terraform-state"
-    storage_account_name  = "stjetopsstate001"
+    resource_group_name   = "rg-jetops-tfstate-rebuild"
+    storage_account_name  = "stjetopstf9260b4e3"
     container_name        = "tfstate"
     key                   = "terraform.tfstate"
+    # The state account has shared-key access disabled, so authenticate with Entra ID.
+    use_azuread_auth      = true
   }
 }
 
