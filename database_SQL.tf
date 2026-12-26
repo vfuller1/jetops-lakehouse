@@ -2,7 +2,8 @@ data "azurerm_client_config" "current" {}
 
 # Azure SQL Logical Server
 resource "azurerm_mssql_server" "aviator_sql" {
-  name                         = "sql-server-aviator-jetops01"
+  # jetops02: jetops01 is already taken in eastus2 by a server from the blocked first attempt.
+  name                         = "sql-server-aviator-jetops02"
   resource_group_name          = azurerm_resource_group.aviator.name
   # Separate region: new subscriptions can be blocked from creating SQL servers
   # in some regions. The private endpoint below stays in the VNet's region.
