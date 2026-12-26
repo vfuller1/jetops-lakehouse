@@ -6,11 +6,12 @@ Usage: python scripts/demo_questions.py
        python scripts/demo_questions.py 3
 """
 import sys
+import os
 from azure.ai.projects import AIProjectClient
 from azure.ai.agents.models import AgentThreadCreationOptions, ThreadMessageOptions, MessageRole
 from azure.identity import AzureCliCredential
 
-ENDPOINT   = "https://jetops-foundry-dev-41497b8e.services.ai.azure.com/api/projects/fleet-maintenance-copilot"
+ENDPOINT   = os.environ.get("FOUNDRY_PROJECT_ENDPOINT", "https://jetops-foundry-dev-9260b4e3.services.ai.azure.com/api/projects/fleet-maintenance-copilot")
 AGENT_NAME = "fleet-maintenance-copilot-agent"
 
 QUESTIONS = {

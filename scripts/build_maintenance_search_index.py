@@ -31,7 +31,7 @@ from azure.search.documents.indexes.models import (
     HnswAlgorithmConfiguration,
 )
 
-PROJECT_ENDPOINT = "https://jetops-foundry-dev-41497b8e.services.ai.azure.com/api/projects/fleet-maintenance-copilot"
+PROJECT_ENDPOINT = os.environ.get("FOUNDRY_PROJECT_ENDPOINT", "https://jetops-foundry-dev-9260b4e3.services.ai.azure.com/api/projects/fleet-maintenance-copilot")
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 INDEX_NAME = "jetops-maintenance-history"

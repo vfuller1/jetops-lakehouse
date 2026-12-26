@@ -19,15 +19,15 @@ from azure.ai.projects.models import (
 from azure.identity import AzureCliCredential
 
 
-DEFAULT_PROJECT_ENDPOINT = (
-    'https://jetops-foundry-dev-41497b8e.services.ai.azure.com/api/projects/fleet-maintenance-copilot'
+DEFAULT_PROJECT_ENDPOINT = os.environ.get(
+    'FOUNDRY_PROJECT_ENDPOINT',
+    'https://jetops-foundry-dev-9260b4e3.services.ai.azure.com/api/projects/fleet-maintenance-copilot',
 )
 DEFAULT_AGENT_NAME = 'fleet-maintenance-copilot-agent'
 DEFAULT_MODEL_DEPLOYMENT = 'gpt-4-1-mini'
 DEFAULT_CONNECTION_NAME = 'jetops-gold-api-key'
-DEFAULT_OPENAPI_URL = (
-    'https://jetops-gold-api.blackpebble-8c1a9729.eastus2.azurecontainerapps.io/api/gold/openapi.json'
-)
+# The Gold API now runs in AKS; set JETOPS_GOLD_OPENAPI_URL if the service IP changes.
+DEFAULT_OPENAPI_URL = os.environ.get('JETOPS_GOLD_OPENAPI_URL', 'http://4.152.141.47/api/gold/openapi.json')
 DEFAULT_SEARCH_CONNECTION_NAME = 'jetops-maintenance-search'
 DEFAULT_SEARCH_INDEX_NAME = 'jetops-maintenance-history'
 DEFAULT_OUTPUT_PATH = Path('foundry/agent_version_comparison.json')

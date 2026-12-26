@@ -4,17 +4,17 @@ This document wires the first Azure AI Foundry project to the Gold KPI API inste
 
 ## Provisioned Project
 
-- Foundry account: `jetops-foundry-dev-41497b8e`
+- Foundry account: `jetops-foundry-dev-9260b4e3`
 - Foundry project: `fleet-maintenance-copilot`
 - Location: `eastus2`
-- Project ARM ID: `/subscriptions/41497b8e-aaf1-4a1d-9f43-7ebf6213b955/resourceGroups/rg-herbalife-dev-core/providers/Microsoft.CognitiveServices/accounts/jetops-foundry-dev-41497b8e/projects/fleet-maintenance-copilot`
-- Project endpoint: `https://jetops-foundry-dev-41497b8e.services.ai.azure.com/api/projects/fleet-maintenance-copilot`
+- Project ARM ID: `/subscriptions/9260b4e3-6943-43d4-b7f4-15fbe7337d21/resourceGroups/rg-herbalife-dev-core/providers/Microsoft.CognitiveServices/accounts/jetops-foundry-dev-9260b4e3/projects/fleet-maintenance-copilot`
+- Project endpoint: `https://jetops-foundry-dev-9260b4e3.services.ai.azure.com/api/projects/fleet-maintenance-copilot`
 
 ## API Contract For Foundry
 
 Run the Flask API and expose this OpenAPI document to Foundry:
 
-- `https://jetops-gold-api.blackpebble-8c1a9729.eastus2.azurecontainerapps.io/api/gold/openapi.json`
+- `http://4.152.141.47/api/gold/openapi.json` (served by the `aviator-dashboard` deployment in AKS; the IP can change after `az aks stop`/`start`)
 
 The Gold API is now protected with the `x-api-key` header. The matching Foundry project connection is:
 
