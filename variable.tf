@@ -11,9 +11,9 @@ variable "location" {
 }
 
 variable "sql_location" {
-  description = "Region for the Azure SQL server. Defaults to var.location; set this when SQL provisioning is restricted there."
+  description = "Region for the Azure SQL server. Kept separate from var.location because SQL provisioning is restricted in eastus2 for this subscription."
   type        = string
-  default     = null
+  default     = "centralus"
 }
 
 # UPDATED: Matches the Tenant ID from your portal screenshot
