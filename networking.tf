@@ -35,7 +35,8 @@ resource "azurerm_subnet" "sql_subnet" {
       name    = "Microsoft.Sql/managedInstances"
       actions = [
         "Microsoft.Network/virtualNetworks/subnets/join/action", 
-        "Microsoft.Network/virtualNetworks/subnets/prepareNetworkPolicies/action"
+        "Microsoft.Network/virtualNetworks/subnets/prepareNetworkPolicies/action",
+        "Microsoft.Network/virtualNetworks/subnets/unprepareNetworkPolicies/action"
       ]
     }
   }

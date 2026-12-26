@@ -32,6 +32,11 @@ resource "azurerm_kubernetes_cluster" "aviator_core" {
 
   depends_on = [azurerm_role_assignment.aks_network_contributor]
 
+  # Azure fills in upgrade_settings defaults; without this every plan tries to null them.
+  lifecycle {
+    ignore_changes = [default_node_pool[0].upgrade_settings]
+  }
+
   tags = {
     Environment = "Production"
     Project     = "Aviator Core"
