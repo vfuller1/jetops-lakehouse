@@ -29,7 +29,7 @@ variable "herbalife_storage_account_key" {
 }
 
 variable "herbalife_cluster_node_type" {
-  description = "VM size for the single-node cluster. 4 vCPUs fits a new subscription's default quota alongside AKS."
+  description = "VM size for the single-node cluster. 4 vCPUs fits a new subscription's default quota alongside AKS; D4s_v3 hit capacity stockouts in eastus2."
   type        = string
-  default     = "Standard_D4s_v3"
+  default     = "Standard_D4ads_v6"
 }
