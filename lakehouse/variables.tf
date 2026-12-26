@@ -54,6 +54,12 @@ variable "enable_herbalife_storage_role_assignment" {
   default     = false
 }
 
+variable "herbalife_enable_function_app" {
+  description = "Create the Event Hub Function App and its Consumption plan. Off because this subscription is currently blocked from creating App Service plans (error 70001)."
+  type        = bool
+  default     = false
+}
+
 locals {
   herbalife_common_tags = {
     Project     = var.herbalife_project
