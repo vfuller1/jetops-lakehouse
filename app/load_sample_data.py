@@ -29,7 +29,10 @@ def main():
     with pyodbc.connect(conn_str, autocommit=False) as conn:
         cursor = conn.cursor()
         cursor.execute(SCHEMA_SQL)
-        cursor.execute(data_sql)
+        # NOCOUNT plus draining result sets ensures every statement in the batch runs before commit.
+        cursor.execute("SET NOCOUNT ON;\n" + data_sql)
+        while cursor.nextset():
+            pass
         conn.commit()
         count = cursor.execute("SELECT COUNT(*) FROM dbo.MaintenanceLogs").fetchone()[0]
 
