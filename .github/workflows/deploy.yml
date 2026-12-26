@@ -37,6 +37,10 @@ jobs:
       with:
         creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+    # azurerm 4.x requires an explicit subscription; use the one the credentials signed in to.
+    - name: Set Terraform Subscription
+      run: echo "ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)" >> "$GITHUB_ENV"
+
     - name: Start AKS If Stopped
       shell: bash
       run: |

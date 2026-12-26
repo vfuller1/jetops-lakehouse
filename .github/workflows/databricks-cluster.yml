@@ -17,6 +17,13 @@ jobs:
       with:
         creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+    # azurerm 4.x requires an explicit subscription; the Databricks provider reuses
+    # the same Azure CLI sign-in, so no workspace PAT is needed.
+    - name: Set Terraform Auth
+      run: |
+        echo "ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)" >> "$GITHUB_ENV"
+        echo "DATABRICKS_AUTH_TYPE=azure-cli" >> "$GITHUB_ENV"
+
     - name: Setup Terraform
       uses: hashicorp/setup-terraform@v2
 
@@ -48,12 +55,12 @@ jobs:
         print(f"Validated DATABRICKS_HOST hostname: {hostname}")
         PY
 
-    - name: Validate Databricks Token
+    - name: Validate Databricks Access
       shell: bash
       env:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-        DATABRICKS_TOKEN: ${{ secrets.TERRAFORM_ACCESS }}
       run: |
+        DATABRICKS_TOKEN=$(az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d --query accessToken -o tsv)
         curl --fail --silent --show-error \
           -H "Authorization: Bearer $DATABRICKS_TOKEN" \
           "$DATABRICKS_HOST/api/2.0/clusters/list-node-types" > /dev/null
@@ -63,7 +70,6 @@ jobs:
       run: terraform init -reconfigure
       env:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-        DATABRICKS_TOKEN: ${{ secrets.TERRAFORM_ACCESS }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
         TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
 
@@ -72,7 +78,6 @@ jobs:
       run: terraform plan
       env:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-        DATABRICKS_TOKEN: ${{ secrets.TERRAFORM_ACCESS }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
         TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
 
@@ -81,6 +86,5 @@ jobs:
       run: terraform apply -auto-approve
       env:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-        DATABRICKS_TOKEN: ${{ secrets.TERRAFORM_ACCESS }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
         TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
