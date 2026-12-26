@@ -65,6 +65,7 @@ jobs:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
         DATABRICKS_TOKEN: ${{ secrets.TERRAFORM_ACCESS }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
+        TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
 
     - name: Terraform Plan
       working-directory: databricks_cluster
@@ -73,6 +74,7 @@ jobs:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
         DATABRICKS_TOKEN: ${{ secrets.TERRAFORM_ACCESS }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
+        TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
 
     - name: Terraform Apply
       working-directory: databricks_cluster
@@ -81,3 +83,4 @@ jobs:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
         DATABRICKS_TOKEN: ${{ secrets.TERRAFORM_ACCESS }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
+        TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
