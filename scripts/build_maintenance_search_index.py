@@ -93,7 +93,11 @@ def main():
     print(f"Loaded {len(records)} maintenance log records from {SQL_PATH}")
 
     project = AIProjectClient(endpoint=PROJECT_ENDPOINT, credential=AzureCliCredential())
-    openai_client = project.get_openai_client(api_version="2024-10-21")
+    try:
+        openai_client = project.get_openai_client()
+    except TypeError:
+        # azure-ai-projects 1.x requires an explicit api_version.
+        openai_client = project.get_openai_client(api_version="2024-10-21")
 
     batch_size = 5
     for start in range(0, len(records), batch_size):
