@@ -155,22 +155,17 @@ def main():
         [str(agent.version) for agent in project.agents.list_versions(agent_name=args.agent_name)],
         key=int,
     )
-    if len(versions) < 2:
-        raise RuntimeError(f'Expected at least two agent versions for {args.agent_name}, found {versions}.')
-
-    baseline_version = versions[-2]
     comparison_version = str(created_version.version)
+    # A brand-new agent has no earlier version to compare against; just exercise the new one.
+    baseline_version = versions[-2] if len(versions) >= 2 else None
     comparison = []
     for query in DEFAULT_QUERIES:
-        baseline_answer = invoke_agent_capture(openai_client, args.agent_name, baseline_version, query)
         comparison_answer = invoke_agent_capture(openai_client, args.agent_name, comparison_version, query)
-        comparison.append(
-            {
-                'query': query,
-                'version_1': {'version': baseline_version, **baseline_answer},
-                'version_2': {'version': comparison_version, **comparison_answer},
-            }
-        )
+        entry = {'query': query, 'version_2': {'version': comparison_version, **comparison_answer}}
+        if baseline_version:
+            baseline_answer = invoke_agent_capture(openai_client, args.agent_name, baseline_version, query)
+            entry['version_1'] = {'version': baseline_version, **baseline_answer}
+        comparison.append(entry)
 
     output = {
         'agent_name': args.agent_name,
