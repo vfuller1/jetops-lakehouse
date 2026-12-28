@@ -320,11 +320,25 @@ The container definition is in [app/Dockerfile](app/Dockerfile).
 
 ## Cost Management: Pausing Infra Between Demos
 
-This is a demo project, not a 24/7 service, but several resources bill by the hour whether or not they're actually in use: AKS, the VM, the SQL server's private-endpoint networking, Event Hubs Standard, and the Stream Analytics job. [scripts/demo_down.ps1](scripts/demo_down.ps1) and [scripts/demo_up.ps1](scripts/demo_up.ps1) cycle just those resources via `terraform destroy -target=...` / `terraform apply`, so you can tear the billed pieces down between demos and rebuild before the next one without losing any data.
+This is a demo project, not a 24/7 service, but several resources bill by the hour whether or not they're actually in use: AKS, the SQL server's private-endpoint networking, Event Hubs Standard, and the Stream Analytics job.
+
+**Quick pause (no Terraform, minutes to resume):** stop the two biggest idle costs and start them again before a demo. Nothing is deleted.
+
+```powershell
+# Pause
+az aks stop -g rg-aviator-core-prod -n aks-aviator-core
+az stream-analytics job stop -g rg-herbalife-dev-core -n herbalife-stream-job
+
+# Resume
+az aks start -g rg-aviator-core-prod -n aks-aviator-core
+az stream-analytics job start -g rg-herbalife-dev-core -n herbalife-stream-job --output-start-mode JobStartTime
+```
+
+**Full teardown:** [scripts/demo_down.ps1](scripts/demo_down.ps1) and [scripts/demo_up.ps1](scripts/demo_up.ps1) cycle the billed resources via `terraform destroy -target=...` / `terraform apply`, so you can tear the billed pieces down between demos and rebuild before the next one without losing any data.
 
 **Destroyed by `demo_down.ps1`, recreated by `demo_up.ps1`:**
 
-- Root: AKS, the VM, Container Registry, VNets/subnets/NSGs, private endpoints/DNS, identities, role assignments
+- Root: AKS, Container Registry, VNets/subnets/NSGs, private endpoints/DNS, identities, role assignments
 - Lakehouse: the Event Hubs namespace, the Stream Analytics job, and the Function App (pulled in automatically because its `app_settings` reference the Event Hub connection string directly)
 
 **Kept persistent, never destroyed:**
@@ -342,18 +356,15 @@ This is a demo project, not a 24/7 service, but several resources bill by the ho
 Usage:
 
 ```powershell
-# Tearing down — any value works, Terraform never reads these back on a destroy
+# Tearing down — any value works, Terraform never reads it back on a destroy
 $env:TF_VAR_sql_admin_password = "placeholder"
-$env:TF_VAR_rycrawl_admin_password = "placeholder"
 .\scripts\demo_down.ps1
 ```
 
 ```powershell
 # Rebuilding — sql_admin_password MUST be the real current password, since the
 # SQL server was never destroyed; a mismatch silently resets its credential.
-# rycrawl_admin_password can be anything, since the VM is created fresh.
 $env:TF_VAR_sql_admin_password = "<the real, current SQL admin password>"
-$env:TF_VAR_rycrawl_admin_password = "<any password for the new VM>"
 .\scripts\demo_up.ps1
 ```
 

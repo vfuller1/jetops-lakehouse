@@ -1,16 +1,3 @@
-# Admin username for Rycrawl test server
-variable "rycrawl_admin_username" {
-  description = "Admin username for the Rycrawl Windows Server VM"
-  type        = string
-  default     = "rycrawladmin"
-}
-
-# Admin password for Rycrawl test server
-variable "rycrawl_admin_password" {
-  description = "Admin password for the Rycrawl Windows Server VM"
-  type        = string
-  sensitive   = true
-}
 variable "resource_group_name" {
   description = "The name of the resource group for Aviator Core"
   type        = string
@@ -23,11 +10,23 @@ variable "location" {
   default     = "eastus2" 
 }
 
+variable "sql_location" {
+  description = "Region for the Azure SQL server. Kept separate from var.location because SQL provisioning is restricted in eastus2 for this subscription."
+  type        = string
+  default     = "centralus"
+}
+
 # UPDATED: Matches the Tenant ID from your portal screenshot
 variable "tenant_id" {
   description = "The Azure Tenant ID for Entra ID authentication"
   type        = string
-  default     = "3246f21f-4c75-481d-8284-80c8ce2b36d1" 
+  default     = "5ef08eb8-8ed2-49b3-8eb2-46fba1215518"
+}
+
+variable "sql_entra_admin_object_id" {
+  description = "Entra object ID of the SQL server admin. Defaults to the identity running Terraform; set this when running as a service principal."
+  type        = string
+  default     = null
 }
 
 variable "aks_cluster_name" {

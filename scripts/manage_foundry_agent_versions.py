@@ -19,15 +19,15 @@ from azure.ai.projects.models import (
 from azure.identity import AzureCliCredential
 
 
-DEFAULT_PROJECT_ENDPOINT = (
-    'https://jetops-foundry-dev-41497b8e.services.ai.azure.com/api/projects/fleet-maintenance-copilot'
+DEFAULT_PROJECT_ENDPOINT = os.environ.get(
+    'FOUNDRY_PROJECT_ENDPOINT',
+    'https://jetops-foundry-dev-9260b4e3.services.ai.azure.com/api/projects/fleet-maintenance-copilot',
 )
 DEFAULT_AGENT_NAME = 'fleet-maintenance-copilot-agent'
 DEFAULT_MODEL_DEPLOYMENT = 'gpt-4-1-mini'
 DEFAULT_CONNECTION_NAME = 'jetops-gold-api-key'
-DEFAULT_OPENAPI_URL = (
-    'https://jetops-gold-api.blackpebble-8c1a9729.eastus2.azurecontainerapps.io/api/gold/openapi.json'
-)
+# The Gold API now runs in AKS; set JETOPS_GOLD_OPENAPI_URL if the service IP changes.
+DEFAULT_OPENAPI_URL = os.environ.get('JETOPS_GOLD_OPENAPI_URL', 'http://4.152.141.47/api/gold/openapi.json')
 DEFAULT_SEARCH_CONNECTION_NAME = 'jetops-maintenance-search'
 DEFAULT_SEARCH_INDEX_NAME = 'jetops-maintenance-history'
 DEFAULT_OUTPUT_PATH = Path('foundry/agent_version_comparison.json')
@@ -155,22 +155,17 @@ def main():
         [str(agent.version) for agent in project.agents.list_versions(agent_name=args.agent_name)],
         key=int,
     )
-    if len(versions) < 2:
-        raise RuntimeError(f'Expected at least two agent versions for {args.agent_name}, found {versions}.')
-
-    baseline_version = versions[-2]
     comparison_version = str(created_version.version)
+    # A brand-new agent has no earlier version to compare against; just exercise the new one.
+    baseline_version = versions[-2] if len(versions) >= 2 else None
     comparison = []
     for query in DEFAULT_QUERIES:
-        baseline_answer = invoke_agent_capture(openai_client, args.agent_name, baseline_version, query)
         comparison_answer = invoke_agent_capture(openai_client, args.agent_name, comparison_version, query)
-        comparison.append(
-            {
-                'query': query,
-                'version_1': {'version': baseline_version, **baseline_answer},
-                'version_2': {'version': comparison_version, **comparison_answer},
-            }
-        )
+        entry = {'query': query, 'version_2': {'version': comparison_version, **comparison_answer}}
+        if baseline_version:
+            baseline_answer = invoke_agent_capture(openai_client, args.agent_name, baseline_version, query)
+            entry['version_1'] = {'version': baseline_version, **baseline_answer}
+        comparison.append(entry)
 
     output = {
         'agent_name': args.agent_name,

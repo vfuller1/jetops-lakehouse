@@ -1,8 +1,13 @@
+data "azurerm_client_config" "current" {}
+
 # Azure SQL Logical Server
 resource "azurerm_mssql_server" "aviator_sql" {
-  name                         = "sql-server-aviator-jetops01"
+  # jetops02: jetops01 is already taken in eastus2 by a server from the blocked first attempt.
+  name                         = "sql-server-aviator-jetops02"
   resource_group_name          = azurerm_resource_group.aviator.name
-  location                     = azurerm_resource_group.aviator.location
+  # Separate region: new subscriptions can be blocked from creating SQL servers
+  # in some regions. The private endpoint below stays in the VNet's region.
+  location                     = coalesce(var.sql_location, azurerm_resource_group.aviator.location)
   version                      = "12.0"
   administrator_login          = "aviatoradmin"
   administrator_login_password = var.sql_admin_password
@@ -11,7 +16,7 @@ resource "azurerm_mssql_server" "aviator_sql" {
   # ADDED: This enables Microsoft Entra authentication for the server
   azuread_administrator {
     login_username = "vfuller100_outlook.com#EXT#@vfuller100outlook.onmicrosoft.com"
-    object_id      = "5ef08eb8-8ed2-49b3-8eb2-46fba1215518"
+    object_id      = coalesce(var.sql_entra_admin_object_id, data.azurerm_client_config.current.object_id)
     tenant_id      = var.tenant_id
   }
 }

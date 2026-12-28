@@ -29,6 +29,19 @@ spec:
             secretKeyRef:
               name: aviator-sql-connection
               key: JETOPS_SQL_CONNECTION_STRING
+        # Gold API (/api/gold/*); optional so the dashboard still starts without it.
+        - name: JETOPS_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: aviator-gold-api
+              key: JETOPS_API_KEY
+              optional: true
+        - name: JETOPS_STORAGE_ACCOUNT_KEY
+          valueFrom:
+            secretKeyRef:
+              name: aviator-gold-api
+              key: JETOPS_STORAGE_ACCOUNT_KEY
+              optional: true
 ---
 apiVersion: v1
 kind: Service

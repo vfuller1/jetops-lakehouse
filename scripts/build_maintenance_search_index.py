@@ -2,7 +2,7 @@
 Build an Azure AI Search vector index over JetOps maintenance log history.
 
 Source data: app/maintenance_logs_sample_data.sql (MaintenanceLogs table).
-Embeddings:  text-embedding-3-small, via the Foundry project's Azure OpenAI connection.
+Embeddings:  text-embedding-3-small, via the Foundry account's Azure OpenAI endpoint (Entra ID auth).
 Index:       hybrid keyword + vector search over each maintenance log entry.
 
 Usage:
@@ -15,9 +15,11 @@ import os
 import re
 import time
 
-from azure.ai.projects import AIProjectClient
-from azure.identity import AzureCliCredential
+from urllib.parse import urlparse
+
+from azure.identity import AzureCliCredential, get_bearer_token_provider
 from azure.core.credentials import AzureKeyCredential
+from openai import AzureOpenAI
 from azure.search.documents import SearchClient
 from azure.search.documents.indexes import SearchIndexClient
 from azure.search.documents.indexes.models import (
@@ -31,7 +33,12 @@ from azure.search.documents.indexes.models import (
     HnswAlgorithmConfiguration,
 )
 
-PROJECT_ENDPOINT = "https://jetops-foundry-dev-41497b8e.services.ai.azure.com/api/projects/fleet-maintenance-copilot"
+PROJECT_ENDPOINT = os.environ.get("FOUNDRY_PROJECT_ENDPOINT", "https://jetops-foundry-dev-9260b4e3.services.ai.azure.com/api/projects/fleet-maintenance-copilot")
+# The project endpoint does not serve embeddings, so call the account's OpenAI endpoint directly.
+OPENAI_ENDPOINT = os.environ.get(
+    "AZURE_OPENAI_ENDPOINT",
+    f"https://{urlparse(PROJECT_ENDPOINT).hostname.split('.')[0]}.openai.azure.com/",
+)
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 INDEX_NAME = "jetops-maintenance-history"
@@ -92,8 +99,13 @@ def main():
     records = load_records()
     print(f"Loaded {len(records)} maintenance log records from {SQL_PATH}")
 
-    project = AIProjectClient(endpoint=PROJECT_ENDPOINT, credential=AzureCliCredential())
-    openai_client = project.get_openai_client(api_version="2024-10-21")
+    openai_client = AzureOpenAI(
+        azure_endpoint=OPENAI_ENDPOINT,
+        azure_ad_token_provider=get_bearer_token_provider(
+            AzureCliCredential(), "https://cognitiveservices.azure.com/.default"
+        ),
+        api_version="2024-10-21",
+    )
 
     batch_size = 5
     for start in range(0, len(records), batch_size):

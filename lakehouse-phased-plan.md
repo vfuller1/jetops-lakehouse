@@ -84,7 +84,6 @@ herbalife_log_analytics_workspace_id = "/subscriptions/41497b8e-aaf1-4a1d-9f43-7
 herbalife_log_analytics_workspace_name = "law-herbalife-dev"
 herbalife_storage_account_id = "/subscriptions/41497b8e-aaf1-4a1d-9f43-7ebf6213b955/resourceGroups/rg-herbalife-dev-core/providers/Microsoft.Storage/storageAccounts/stherbalifedev001"
 herbalife_storage_account_name = "stherbalifedev001"
-rycrawl_test_server_public_ip = "20.7.51.208"
 
 # Lakehouse containers
 herbalife_raw_container_name = "raw"
@@ -105,7 +104,6 @@ herbalife_silver_container_name = "silver"
 | herbalife_databricks_workspace_id, herbalife_databricks_workspace_name | Data processing, analytics, ML                      | 1 (Foundation), 4 (Transformation), 6 (AI/Analytics) |
 | herbalife_eventhub_namespace_id, herbalife_eventhub_namespace_name | Streaming data ingestion                             | 1 (Foundation), 3 (Ingestion)      |
 | herbalife_log_analytics_workspace_id, herbalife_log_analytics_workspace_name | Monitoring and logging                              | 1 (Foundation), 5 (Governance)     |
-| rycrawl_test_server_public_ip           | Demo/test server for training or sample workloads   | 1 (Foundation), Demo/Training      |
 | herbalife_raw_container_name            | Raw data landing zone (Bronze layer)               | 3 (Ingestion)                      |
 | herbalife_bronze_container_name         | Processed batch/stream data (Bronze layer)         | 3 (Ingestion), 4 (Transformation)  |
 | herbalife_silver_container_name         | Cleaned/conformed data (Silver layer)              | 4 (Transformation)                 |

@@ -15,3 +15,21 @@ variable "herbalife_raw_sas_token" {
   type        = string
   sensitive   = true
 }
+
+variable "herbalife_storage_account_key_secret_key" {
+  description = "Secret key name that stores the lakehouse storage account key."
+  type        = string
+  default     = "storage-account-key"
+}
+
+variable "herbalife_storage_account_key" {
+  description = "Access key for the lakehouse storage account. Supply this via TF_VAR_herbalife_storage_account_key or a CI secret."
+  type        = string
+  sensitive   = true
+}
+
+variable "herbalife_cluster_node_type" {
+  description = "VM size for the single-node cluster. 4 vCPUs fits a new subscription's default quota alongside AKS; D4s_v3 hit capacity stockouts in eastus2."
+  type        = string
+  default     = "Standard_D4ads_v6"
+}

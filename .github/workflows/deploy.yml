@@ -18,8 +18,6 @@ on:
       - "outputs.tf"
       - "providers.tf"
       - "registry-ACR.tf"
-      - "rycrawl_test_server.tf"
-      - "sql_private_endpoint.tf"
       - "variable.tf"
       - ".terraform.lock.hcl"
       - ".github/workflows/deploy.yml"
@@ -38,6 +36,10 @@ jobs:
       uses: azure/login@v1
       with:
         creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+    # azurerm 4.x requires an explicit subscription; use the one the credentials signed in to.
+    - name: Set Terraform Subscription
+      run: echo "ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)" >> "$GITHUB_ENV"
 
     - name: Start AKS If Stopped
       shell: bash
@@ -78,11 +80,9 @@ jobs:
     - name: Terraform Plan
       run: terraform plan
       env:
-        TF_VAR_rycrawl_admin_password: ${{ secrets.RYCRAWL_ADMIN_PASSWORD }}
         TF_VAR_sql_admin_password: ${{ secrets.SQL_ADMIN_PASSWORD }}
 
     - name: Terraform Apply
       run: terraform apply -auto-approve
       env:
-        TF_VAR_rycrawl_admin_password: ${{ secrets.RYCRAWL_ADMIN_PASSWORD }}
         TF_VAR_sql_admin_password: ${{ secrets.SQL_ADMIN_PASSWORD }}
