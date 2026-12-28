@@ -7,7 +7,7 @@ variable "resource_group_name" {
 variable "location" {
   description = "The Azure region to deploy the Aviator Core foundation"
   type        = string
-  default     = "eastus2" 
+  default     = "eastus2"
 }
 
 variable "sql_location" {
@@ -24,9 +24,9 @@ variable "tenant_id" {
 }
 
 variable "sql_entra_admin_object_id" {
-  description = "Entra object ID of the SQL server admin. Defaults to the identity running Terraform; set this when running as a service principal."
+  description = "Entra object ID of the SQL server admin (must match login_username in database_SQL.tf). Pinned so CI, which runs as a service principal, doesn't take over the admin role. Set to null to use the identity running Terraform."
   type        = string
-  default     = null
+  default     = "7fd6cca4-0001-4c96-ad5d-781f8a336d56"
 }
 
 variable "aks_cluster_name" {
