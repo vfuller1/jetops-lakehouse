@@ -58,6 +58,13 @@ resource "databricks_cluster" "herbalife_single_node" {
   single_user_name             = data.databricks_current_user.me.user_name
   enable_elastic_disk          = true
   enable_local_disk_encryption = false
+
+  lifecycle {
+    # Keep the creator as the cluster's single user, so a CI run under the service principal
+    # doesn't take the cluster away from the person running the demo. Databricks also adds the
+    # single-node spark_conf/custom_tags itself because of is_single_node.
+    ignore_changes = [single_user_name, spark_conf, custom_tags]
+  }
 }
 
 resource "databricks_notebook" "configure_sas_access" {
@@ -99,14 +106,16 @@ resource "databricks_job" "maintenance_chain" {
   name                = "jetops-maintenance-notebook-chain"
   max_concurrent_runs = 1
 
+  # The Jobs API returns tasks sorted by task_key; declare them in that order to avoid a perpetual diff.
+  # The run order still comes from depends_on, which follows local.maintenance_notebooks.
   dynamic "task" {
-    for_each = local.maintenance_notebooks
+    for_each = sort(local.maintenance_notebooks)
     content {
       task_key            = task.value
       existing_cluster_id = databricks_cluster.herbalife_single_node.id
 
       dynamic "depends_on" {
-        for_each = task.key == 0 ? [] : [local.maintenance_notebooks[task.key - 1]]
+        for_each = index(local.maintenance_notebooks, task.value) == 0 ? [] : [local.maintenance_notebooks[index(local.maintenance_notebooks, task.value) - 1]]
         content {
           task_key = depends_on.value
         }
