@@ -2,6 +2,11 @@ name: 'Herbalife Databricks Cluster'
 
 on:
   workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply the plan (leave unchecked for a plan-only dry run)'
+        type: boolean
+        default: false
 
 jobs:
   terraform:
@@ -75,15 +80,17 @@ jobs:
 
     - name: Terraform Plan
       working-directory: databricks_cluster
-      run: terraform plan
+      run: terraform plan -input=false -out=tfplan
       env:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
         TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
 
+    # Apply exactly the reviewed plan, and only when explicitly requested.
     - name: Terraform Apply
+      if: ${{ inputs.apply }}
       working-directory: databricks_cluster
-      run: terraform apply -auto-approve
+      run: terraform apply -input=false tfplan
       env:
         DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
