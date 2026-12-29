@@ -18,10 +18,15 @@ terraform {
   }
 }
 
-# Auth is auto-detected: CI sets DATABRICKS_TOKEN (PAT); Cloud Shell falls back to the az CLI login.
+# Auth is auto-detected from the az CLI login. CI also sets DATABRICKS_HOST (looked up from the
+# workspace resource) and DATABRICKS_AZURE_RESOURCE_ID.
 provider "databricks" {}
 
 data "databricks_current_user" "me" {}
+
+locals {
+  cluster_user = coalesce(var.cluster_single_user_name, data.databricks_current_user.me.user_name)
+}
 
 resource "databricks_directory" "herbalife_workspace" {
   path = "/Shared/Herbalife"
@@ -55,7 +60,7 @@ resource "databricks_cluster" "herbalife_single_node" {
   is_single_node               = true
   kind                         = "CLASSIC_PREVIEW"
   data_security_mode           = "SINGLE_USER"
-  single_user_name             = data.databricks_current_user.me.user_name
+  single_user_name             = local.cluster_user
   enable_elastic_disk          = true
   enable_local_disk_encryption = false
 
@@ -74,6 +79,14 @@ resource "databricks_notebook" "configure_sas_access" {
 
 resource "databricks_job" "configure_sas_access" {
   name = "Herbalife Configure SAS Access"
+
+  # A single-user cluster only runs work as its assigned user.
+  dynamic "run_as" {
+    for_each = var.cluster_single_user_name == null ? [] : [var.cluster_single_user_name]
+    content {
+      user_name = run_as.value
+    }
+  }
 
   task {
     task_key            = "configure-sas-access"
@@ -105,6 +118,13 @@ resource "databricks_notebook" "maintenance" {
 resource "databricks_job" "maintenance_chain" {
   name                = "jetops-maintenance-notebook-chain"
   max_concurrent_runs = 1
+
+  dynamic "run_as" {
+    for_each = var.cluster_single_user_name == null ? [] : [var.cluster_single_user_name]
+    content {
+      user_name = run_as.value
+    }
+  }
 
   # The Jobs API returns tasks sorted by task_key; declare them in that order to avoid a perpetual diff.
   # The run order still comes from depends_on, which follows local.maintenance_notebooks.
@@ -151,4 +171,11 @@ output "herbalife_databricks_job_url" {
 
 output "herbalife_databricks_secret_scope" {
   value = databricks_secret_scope.herbalife_storage.name
+}
+
+# CI compares this with the current workspace URL to spot a recreated workspace.
+data "databricks_current_config" "this" {}
+
+output "databricks_workspace_host" {
+  value = data.databricks_current_config.this.host
 }

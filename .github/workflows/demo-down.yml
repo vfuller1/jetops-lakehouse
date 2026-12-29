@@ -1,0 +1,157 @@
+name: 'Demo Down'
+
+# Shuts the demo down to save money: tags the environment "down", stops Stream Analytics,
+# deletes AI Search and the Databricks workspace and turns off Event Hubs capture
+# (lakehouse Terraform, see lakehouse/demo_state.tf), then stops AKS.
+# Runs on demand and every night at 11 PM Central. Bring it back with Demo Up.
+on:
+  workflow_dispatch:
+  schedule:
+    # 11 PM Central is 04:00 UTC in summer (CDT) and 05:00 UTC in winter (CST); the
+    # first job step skips whichever cron doesn't match the current offset.
+    - cron: '0 4 * * *'
+    - cron: '0 5 * * *'
+
+concurrency:
+  group: demo-ops
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  STATE_RG: rg-jetops-tfstate-rebuild
+  DATA_RG: rg-herbalife-dev-core
+  CORE_RG: rg-aviator-core-prod
+  AKS_NAME: aks-aviator-core
+  STREAM_JOB: herbalife-stream-job
+
+jobs:
+  down:
+    name: 'Shut down demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Azure Login
+      uses: azure/login@v1
+      with:
+        creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+    - name: Check Nightly Window
+      id: gate
+      shell: bash
+      env:
+        FIRED_CRON: ${{ github.event.schedule }}
+      run: |
+        echo "ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)" >> "$GITHUB_ENV"
+        if [ "${{ github.event_name }}" != "schedule" ]; then
+          echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+        fi
+
+        # Decide by which cron fired, not the clock: scheduled runs can start late.
+        zone=$(TZ=America/Chicago date +%Z)
+        case "$FIRED_CRON/$zone" in
+          "0 4 * * */CDT"|"0 5 * * */CST") ;;
+          *)
+            echo "Cron '$FIRED_CRON' is not 11 PM Central while on $zone; skipping."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+        esac
+
+        # Demo Up's keep_up_until input: skip nightly shutdowns through that date.
+        # "Tonight" is the evening's date, so the midnight cron still counts as that night.
+        tonight=$(TZ=America/Chicago date -d '12 hours ago' +%F)
+        keep=$(az group show -n "$STATE_RG" --query 'tags."demo-keep-up-until"' -o tsv)
+        if [[ "$keep" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && [[ ! "$keep" < "$tonight" ]]; then
+          echo "Demo is kept up until $keep (tonight is $tonight); skipping." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+        fi
+        echo "run=true" >> "$GITHUB_OUTPUT"
+
+    # Set first: from here on, any push to main keeps the demo off (lakehouse plans read
+    # this tag and deploy.yml won't start AKS).
+    - name: Mark Demo Down
+      if: steps.gate.outputs.run == 'true'
+      shell: bash
+      run: |
+        az tag update --resource-id "$(az group show -n "$STATE_RG" --query id -o tsv)" \
+          --operation Merge --tags demo-state=down demo-keep-up-until=none -o none
+        echo "demo-state=down"
+
+    - name: Stop Stream Analytics
+      if: steps.gate.outputs.run == 'true'
+      shell: bash
+      run: |
+        url="https://management.azure.com/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$DATA_RG/providers/Microsoft.StreamAnalytics/streamingjobs/$STREAM_JOB"
+        api='?api-version=2020-03-01'
+        state=$(az rest --method get --url "$url$api" --query properties.jobState -o tsv)
+        case "$state" in
+          Running|Starting|Degraded|Restarting)
+            az rest --method post --url "$url/stop$api" -o none
+            for _ in $(seq 1 20); do
+              state=$(az rest --method get --url "$url$api" --query properties.jobState -o tsv)
+              [ "$state" = "Stopped" ] && break
+              sleep 15
+            done ;;
+        esac
+        echo "Stream Analytics: $state"
+
+    - name: Setup Terraform
+      if: steps.gate.outputs.run == 'true'
+      uses: hashicorp/setup-terraform@v2
+      with:
+        terraform_wrapper: false
+
+    - name: Lakehouse Plan
+      if: steps.gate.outputs.run == 'true'
+      working-directory: lakehouse
+      shell: bash
+      run: |
+        terraform init -reconfigure -input=false
+        terraform plan -input=false -lock-timeout=20m -out=tfplan
+        terraform show -json tfplan > plan.json
+
+        # Only the parts that are meant to go away while down may be deleted.
+        allowed='["azurerm_search_service.HL_herbalife_dev[0]","azurerm_databricks_workspace.HL_herbalife_dev[0]"]'
+        unexpected=$(jq -r --argjson ok "$allowed" \
+          '[.resource_changes[] | select(.change.actions | index("delete")) | .address] - $ok | .[]' plan.json)
+        if [ -n "$unexpected" ]; then
+          echo "::error::Plan would delete resources that Demo Down must not touch:"
+          echo "$unexpected"
+          exit 1
+        fi
+
+    - name: Lakehouse Apply
+      if: steps.gate.outputs.run == 'true'
+      working-directory: lakehouse
+      run: terraform apply -input=false -lock-timeout=20m tfplan
+
+    - name: Stop AKS
+      if: steps.gate.outputs.run == 'true'
+      shell: bash
+      run: |
+        state=$(az aks show -g "$CORE_RG" -n "$AKS_NAME" --query powerState.code -o tsv)
+        if [ "$state" != "Stopped" ]; then
+          az aks stop -g "$CORE_RG" -n "$AKS_NAME" -o none
+        fi
+        echo "AKS: $(az aks show -g "$CORE_RG" -n "$AKS_NAME" --query powerState.code -o tsv)"
+
+    - name: Summary
+      if: always() && steps.gate.outputs.run == 'true'
+      shell: bash
+      run: |
+        show() { printf '| %s | %s |\n' "$1" "$2" >> "$GITHUB_STEP_SUMMARY"; }
+        {
+          echo "## Demo Down"
+          echo "| Component | State |"
+          echo "|---|---|"
+        } >> "$GITHUB_STEP_SUMMARY"
+        show "demo-state tag" "$(az group show -n "$STATE_RG" --query 'tags."demo-state"' -o tsv)"
+        show "AKS" "$(az aks show -g "$CORE_RG" -n "$AKS_NAME" --query powerState.code -o tsv 2>/dev/null)"
+        show "AI Search" "$(az resource list -g "$DATA_RG" --resource-type Microsoft.Search/searchServices --query '[].name' -o tsv | paste -sd, - || true) (empty = deleted)"
+        show "Databricks workspace" "$(az resource list -g "$DATA_RG" --resource-type Microsoft.Databricks/workspaces --query '[].name' -o tsv | paste -sd, - || true) (empty = deleted)"
+        show "Stream Analytics" "$(az resource show -g "$DATA_RG" -n "$STREAM_JOB" --resource-type Microsoft.StreamAnalytics/streamingjobs --query properties.jobState -o tsv 2>/dev/null)"
+        show "Event Hubs capture" "$(az eventhubs eventhub show -g "$DATA_RG" --namespace-name evh-herbalife-dev -n jetops-maintenance-events-dev --query captureDescription.enabled -o tsv 2>/dev/null)"

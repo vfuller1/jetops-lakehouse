@@ -40,22 +40,32 @@ output "herbalife_raw_capture_path" {
 
 output "herbalife_databricks_workspace_name" {
   description = "Name of the Herbalife Databricks workspace"
-  value       = azurerm_databricks_workspace.HL_herbalife_dev.name
+  value       = var.herbalife_databricks_workspace_name
 }
 
 output "herbalife_databricks_workspace_id" {
-  description = "ID of the Herbalife Databricks workspace"
-  value       = azurerm_databricks_workspace.HL_herbalife_dev.id
+  description = "ID of the Herbalife Databricks workspace (null while it is deleted)"
+  value       = one(azurerm_databricks_workspace.HL_herbalife_dev[*].id)
+}
+
+output "herbalife_databricks_workspace_url" {
+  description = "Databricks host URL (changes each time the workspace is recreated; null while it is deleted)"
+  value       = one([for w in azurerm_databricks_workspace.HL_herbalife_dev : "https://${w.workspace_url}"])
 }
 
 output "herbalife_search_service_name" {
   description = "Name of the Azure AI Search service used for maintenance-history RAG"
-  value       = azurerm_search_service.HL_herbalife_dev.name
+  value       = var.herbalife_search_service_name
 }
 
 output "herbalife_search_service_endpoint" {
   description = "Query endpoint for the Azure AI Search service"
-  value       = "https://${azurerm_search_service.HL_herbalife_dev.name}.search.windows.net"
+  value       = "https://${var.herbalife_search_service_name}.search.windows.net"
+}
+
+output "demo_up" {
+  description = "Whether the demo-state tag says the demo is up (Search, capture and Databricks on)"
+  value       = local.demo_up
 }
 
 output "herbalife_application_insights_name" {

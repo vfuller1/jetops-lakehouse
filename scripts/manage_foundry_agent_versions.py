@@ -27,7 +27,7 @@ DEFAULT_AGENT_NAME = 'fleet-maintenance-copilot-agent'
 DEFAULT_MODEL_DEPLOYMENT = 'gpt-4-1-mini'
 DEFAULT_CONNECTION_NAME = 'jetops-gold-api-key'
 # The Gold API now runs in AKS; set JETOPS_GOLD_OPENAPI_URL if the service IP changes.
-DEFAULT_OPENAPI_URL = os.environ.get('JETOPS_GOLD_OPENAPI_URL', 'http://4.152.141.47/api/gold/openapi.json')
+DEFAULT_OPENAPI_URL = os.environ.get('JETOPS_GOLD_OPENAPI_URL', 'http://jetops-gold-9260b4e3.eastus2.cloudapp.azure.com/api/gold/openapi.json')
 DEFAULT_SEARCH_CONNECTION_NAME = 'jetops-maintenance-search'
 DEFAULT_SEARCH_INDEX_NAME = 'jetops-maintenance-history'
 DEFAULT_OUTPUT_PATH = Path('foundry/agent_version_comparison.json')

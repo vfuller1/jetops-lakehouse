@@ -14,7 +14,7 @@ This document wires the first Azure AI Foundry project to the Gold KPI API inste
 
 Run the Flask API and expose this OpenAPI document to Foundry:
 
-- `http://4.152.141.47/api/gold/openapi.json` (served by the `aviator-dashboard` deployment in AKS; the IP can change after `az aks stop`/`start`)
+- `http://jetops-gold-9260b4e3.eastus2.cloudapp.azure.com/api/gold/openapi.json` (served by the `aviator-dashboard` deployment in AKS on the static public IP `pip-aviator-app`, so the address survives `az aks stop`/`start`)
 
 The Gold API is now protected with the `x-api-key` header. The matching Foundry project connection is:
 

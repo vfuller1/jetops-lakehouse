@@ -1,0 +1,59 @@
+name: 'Foundry'
+
+# Foundry account, project, model deployments, content filters (Prompt Shields),
+# diagnostics, Defender for AI and the CI service principal's roles (foundry/).
+# Never auto-applies: a push only shows the plan; tick "apply" on a manual run.
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "foundry/*.tf"
+      - "foundry/.terraform.lock.hcl"
+      - ".github/workflows/foundry.yml"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply the plan (leave unchecked for a plan-only dry run)'
+        type: boolean
+        default: false
+
+concurrency:
+  # Own group: foundry state isn't shared with the demo workflows.
+  group: foundry-tf
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: 'Foundry Terraform'
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Azure Login
+      uses: azure/login@v1
+      with:
+        creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+    - name: Set Terraform Subscription
+      run: echo "ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)" >> "$GITHUB_ENV"
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v2
+
+    - name: Terraform Init
+      working-directory: foundry
+      run: terraform init -reconfigure -input=false
+
+    - name: Terraform Plan
+      working-directory: foundry
+      run: terraform plan -input=false -out=tfplan
+
+    - name: Terraform Apply
+      if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
+      working-directory: foundry
+      run: terraform apply -input=false tfplan

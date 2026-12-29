@@ -7,6 +7,20 @@ on:
         description: 'Apply the plan (leave unchecked for a plan-only dry run)'
         type: boolean
         default: false
+  # Called by Demo Up after the lakehouse apply (re)creates the workspace.
+  workflow_call:
+    inputs:
+      apply:
+        type: boolean
+        default: false
+
+env:
+  WORKSPACE_RG: rg-herbalife-dev-core
+  WORKSPACE_NAME: databricks-herbalife-dev
+  # Optional repo variable: the Databricks user name of the person running the demo
+  # (Settings > Secrets and variables > Actions > Variables). Leave unset to assign
+  # the cluster to whoever runs Terraform.
+  DEMO_USER: ${{ vars.DATABRICKS_DEMO_USER }}
 
 jobs:
   terraform:
@@ -15,74 +29,128 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
 
     - name: Azure Login
       uses: azure/login@v1
       with:
         creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-    # azurerm 4.x requires an explicit subscription; the Databricks provider reuses
-    # the same Azure CLI sign-in, so no workspace PAT is needed.
+    # The workspace is deleted while the demo is down and gets a new URL each time it's
+    # recreated, so look the host up instead of keeping it in a secret.
+    # The Databricks provider reuses the Azure CLI sign-in, so no workspace PAT is needed.
     - name: Set Terraform Auth
+      shell: bash
       run: |
-        echo "ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)" >> "$GITHUB_ENV"
-        echo "DATABRICKS_AUTH_TYPE=azure-cli" >> "$GITHUB_ENV"
+        ws=$(az resource show -g "$WORKSPACE_RG" -n "$WORKSPACE_NAME" \
+          --resource-type Microsoft.Databricks/workspaces \
+          --query '{id:id,url:properties.workspaceUrl}' -o json 2>/dev/null || true)
+        url=$(jq -r '.url // empty' <<<"${ws:-null}")
+        if [ -z "$url" ]; then
+          echo "::error::Databricks workspace $WORKSPACE_NAME not found - the demo is shut down. Run the Demo Up workflow instead."
+          exit 1
+        fi
+        {
+          echo "ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)"
+          echo "DATABRICKS_AUTH_TYPE=azure-cli"
+          echo "DATABRICKS_HOST=https://$url"
+          echo "DATABRICKS_AZURE_RESOURCE_ID=$(echo "$ws" | jq -r .id)"
+          if [ -n "$DEMO_USER" ]; then echo "TF_VAR_cluster_single_user_name=$DEMO_USER"; fi
+        } >> "$GITHUB_ENV"
+        echo "Workspace: https://$url"
+
+    # A just-created workspace can take a few minutes to accept API calls. The two Azure
+    # headers let the service principal sign in to a workspace it has never used; it's
+    # added as a workspace admin because it has Owner on the subscription.
+    - name: Validate Databricks Access
+      shell: bash
+      run: |
+        for attempt in $(seq 1 20); do
+          token=$(az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d --query accessToken -o tsv)
+          mgmt=$(az account get-access-token --resource https://management.core.windows.net/ --query accessToken -o tsv)
+          if curl --fail --silent --show-error -o /dev/null \
+              -H "Authorization: Bearer $token" \
+              -H "X-Databricks-Azure-SP-Management-Token: $mgmt" \
+              -H "X-Databricks-Azure-Workspace-Resource-Id: $DATABRICKS_AZURE_RESOURCE_ID" \
+              "$DATABRICKS_HOST/api/2.0/clusters/list-node-types"; then
+            echo "Databricks API reachable."
+            exit 0
+          fi
+          echo "Attempt $attempt: workspace not ready yet; retrying in 30s"
+          sleep 30
+        done
+        echo "::error::Databricks workspace API never became reachable."
+        exit 1
+
+    # In a recreated workspace the demo user doesn't exist until they first sign in,
+    # but the cluster and jobs are assigned to them. Add them now (as an admin).
+    - name: Ensure Demo User In Workspace
+      if: ${{ env.DEMO_USER != '' }}
+      shell: bash
+      run: |
+        token=$(az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d --query accessToken -o tsv)
+        api() { curl --silent --show-error -H "Authorization: Bearer $token" -H 'Content-Type: application/scim+json' "$@"; }
+        scim="$DATABRICKS_HOST/api/2.0/preview/scim/v2"
+
+        user_id=$(api -G "$scim/Users" --data-urlencode "filter=userName eq \"$DEMO_USER\"" | jq -r '.Resources[0].id // empty')
+        if [ -z "$user_id" ]; then
+          user_id=$(jq -n --arg u "$DEMO_USER" '{schemas:["urn:ietf:params:scim:schemas:core:2.0:User"],userName:$u}' \
+            | api -X POST "$scim/Users" --data @- | jq -r '.id // empty')
+          [ -n "$user_id" ] || { echo "::error::Could not add $DEMO_USER to the workspace"; exit 1; }
+          echo "Added $DEMO_USER to the workspace."
+        fi
+
+        admins=$(api -G "$scim/Groups" --data-urlencode 'filter=displayName eq "admins"' | jq -r '.Resources[0].id')
+        jq -n --arg id "$user_id" '{schemas:["urn:ietf:params:scim:api:messages:2.0:PatchOp"],Operations:[{op:"add",value:{members:[{value:$id}]}}]}' \
+          | api -X PATCH "$scim/Groups/$admins" --data @- -o /dev/null
+        echo "$DEMO_USER is a workspace admin."
 
     - name: Setup Terraform
       uses: hashicorp/setup-terraform@v2
-
-    - name: Validate Databricks Host
-      shell: bash
-      env:
-        DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-      run: |
-        python - <<'PY'
-        import os
-        import socket
-        import sys
-        from urllib.parse import urlparse
-
-        raw_host = os.environ.get("DATABRICKS_HOST", "").strip()
-        if not raw_host:
-            sys.exit("DATABRICKS_HOST is empty")
-
-        parsed = urlparse(raw_host if "://" in raw_host else f"https://{raw_host}")
-        hostname = parsed.hostname
-        if not hostname:
-            sys.exit("DATABRICKS_HOST must be a full Databricks workspace URL, for example https://adb-1234567890123456.7.azuredatabricks.net")
-
-        try:
-            socket.gethostbyname(hostname)
-        except OSError as exc:
-            sys.exit(f"DATABRICKS_HOST is not resolvable: {hostname} ({exc})")
-
-        print(f"Validated DATABRICKS_HOST hostname: {hostname}")
-        PY
-
-    - name: Validate Databricks Access
-      shell: bash
-      env:
-        DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-      run: |
-        DATABRICKS_TOKEN=$(az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d --query accessToken -o tsv)
-        curl --fail --silent --show-error \
-          -H "Authorization: Bearer $DATABRICKS_TOKEN" \
-          "$DATABRICKS_HOST/api/2.0/clusters/list-node-types" > /dev/null
+      with:
+        # Raw terraform output is piped through jq below.
+        terraform_wrapper: false
 
     - name: Terraform Init
       working-directory: databricks_cluster
-      run: terraform init -reconfigure
-      env:
-        DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-        TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
-        TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
+      run: terraform init -reconfigure -input=false
+
+    # The state still lists the cluster, notebooks, jobs and secrets of the previous
+    # workspace. If the workspace was recreated, none of those objects exist any more,
+    # so drop them from state and let Terraform create them fresh.
+    - name: Reset State For Recreated Workspace
+      working-directory: databricks_cluster
+      shell: bash
+      run: |
+        norm() { echo "$1" | sed -E 's#^https?://##; s#/+$##'; }
+        prev=$(terraform output -raw databricks_workspace_host 2>/dev/null || true)
+        fresh=false
+        if [ -n "$prev" ]; then
+          if [ "$(norm "$prev")" != "$(norm "$DATABRICKS_HOST")" ]; then fresh=true; fi
+        else
+          # No host recorded yet (state from before this check existed): fall back to
+          # asking the workspace whether the cluster in state still exists.
+          cluster_id=$(terraform show -json | jq -r '.values.root_module.resources[]? | select(.address == "databricks_cluster.herbalife_single_node") | .values.cluster_id // empty')
+          if [ -n "$cluster_id" ]; then
+            token=$(az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d --query accessToken -o tsv)
+            code=$(curl --silent -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" \
+              "$DATABRICKS_HOST/api/2.0/clusters/get?cluster_id=$cluster_id")
+            if [ "$code" = "400" ] || [ "$code" = "404" ]; then fresh=true; fi
+          fi
+        fi
+
+        if [ "$fresh" = true ]; then
+          echo "Workspace was recreated; removing the old workspace's objects from state."
+          # -d '\n': keep the quotes in for_each addresses like maintenance["bronze_..."].
+          terraform state list | { grep -v '^data\.' || true; } | xargs -r -d '\n' terraform state rm
+        else
+          echo "Same workspace as last apply; state kept."
+        fi
 
     - name: Terraform Plan
       working-directory: databricks_cluster
       run: terraform plan -input=false -out=tfplan
       env:
-        DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
         TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
         TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}
 
@@ -91,7 +159,3 @@ jobs:
       if: ${{ inputs.apply }}
       working-directory: databricks_cluster
       run: terraform apply -input=false tfplan
-      env:
-        DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-        TF_VAR_herbalife_raw_sas_token: ${{ secrets.HERBALIFE_RAW_SAS_TOKEN }}
-        TF_VAR_herbalife_storage_account_key: ${{ secrets.HERBALIFE_STORAGE_ACCOUNT_KEY }}

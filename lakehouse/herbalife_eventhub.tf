@@ -13,17 +13,18 @@ resource "azurerm_eventhub" "herbalife_hub" {
   message_retention = 1
 
   capture_description {
-    enabled             = true
+    # Off while the demo is down (~$73/mo); see demo_state.tf.
+    enabled             = local.demo_up
     encoding            = "Avro"
     interval_in_seconds = 300
     size_limit_in_bytes = 10485760
     skip_empty_archives = true
 
     destination {
-      name                 = "EventHubArchive.AzureBlockBlob"
-      archive_name_format  = "jetops-maintenance/{Namespace}/{EventHub}/{PartitionId}/{Year}/{Month}/{Day}/{Hour}/{Minute}/{Second}"
-      blob_container_name  = azurerm_storage_container.raw.name
-      storage_account_id   = azurerm_storage_account.HL_herbalife_dev.id
+      name                = "EventHubArchive.AzureBlockBlob"
+      archive_name_format = "jetops-maintenance/{Namespace}/{EventHub}/{PartitionId}/{Year}/{Month}/{Day}/{Hour}/{Minute}/{Second}"
+      blob_container_name = azurerm_storage_container.raw.name
+      storage_account_id  = azurerm_storage_account.HL_herbalife_dev.id
     }
   }
 }

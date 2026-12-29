@@ -8,6 +8,8 @@ on:
       - ".github/workflows/herbalife-lakehouse.yml"
   workflow_dispatch:
 
+# No shared concurrency group here: a push must never cancel a pending Demo Up/Down.
+# The Terraform state lock serializes applies instead (-lock-timeout waits for it).
 jobs:
   terraform:
     name: 'Terraform Herbalife Prod'
@@ -35,8 +37,8 @@ jobs:
 
     - name: Terraform Plan (Herbalife Prod)
       working-directory: lakehouse
-      run: terraform plan
+      run: terraform plan -lock-timeout=20m
 
     - name: Terraform Apply (Herbalife Prod)
       working-directory: lakehouse
-      run: terraform apply -auto-approve
+      run: terraform apply -auto-approve -lock-timeout=20m
