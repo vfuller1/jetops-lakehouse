@@ -48,6 +48,10 @@ kind: Service
 metadata:
   name: aviator-service
   namespace: aviator-core
+  annotations:
+    # Use the reserved IP from public_ip.tf so the address never changes.
+    service.beta.kubernetes.io/azure-load-balancer-resource-group: rg-aviator-core-prod
+    service.beta.kubernetes.io/azure-pip-name: pip-aviator-app
 spec:
   type: LoadBalancer
   selector:

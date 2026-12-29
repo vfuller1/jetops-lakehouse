@@ -11,12 +11,14 @@ on:
     paths:
       - "aks.tf"
       - "aviator_app_identity.tf"
+      - "budget.tf"
       - "database_SQL.tf"
       - "federation.tf"
       - "networking.tf"
       - "nsg_sql_endpoint.tf"
       - "outputs.tf"
       - "providers.tf"
+      - "public_ip.tf"
       - "registry-ACR.tf"
       - "variable.tf"
       - ".terraform.lock.hcl"
@@ -44,6 +46,14 @@ jobs:
     - name: Start AKS If Stopped
       shell: bash
       run: |
+        # demo-state tag (set by the Demo Up / Demo Down workflows): while the demo is
+        # shut down, a push must not start AKS. Terraform still runs against the stopped cluster.
+        demo_state=$(az group show -n rg-jetops-tfstate-rebuild --query 'tags."demo-state"' -o tsv 2>/dev/null || true)
+        if [ "$demo_state" = "down" ]; then
+          echo "Demo is shut down (demo-state=down); leaving AKS as it is."
+          exit 0
+        fi
+
         state=$(az aks show --resource-group rg-aviator-core-prod --name aks-aviator-core --query powerState.code -o tsv 2>/dev/null || true)
         if [ -z "$state" ]; then
           echo "AKS cluster not found or power state unavailable; continuing"

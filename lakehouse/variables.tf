@@ -60,6 +60,18 @@ variable "herbalife_enable_function_app" {
   default     = false
 }
 
+variable "demo_state_resource_group_name" {
+  description = "Resource group whose demo-state tag (up/down) switches Search, Event Hubs capture and the Databricks workspace on or off."
+  type        = string
+  default     = "rg-jetops-tfstate-rebuild"
+}
+
+variable "keep_databricks_when_down" {
+  description = "Keep the Databricks workspace (and its ~$36/mo NAT gateway) while the demo is down, to skip the ~30 min recreate on bring-back."
+  type        = bool
+  default     = false
+}
+
 locals {
   herbalife_common_tags = {
     Project     = var.herbalife_project

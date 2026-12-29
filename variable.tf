@@ -29,6 +29,24 @@ variable "sql_entra_admin_object_id" {
   default     = "7fd6cca4-0001-4c96-ad5d-781f8a336d56"
 }
 
+variable "monthly_budget_usd" {
+  description = "Monthly cost budget for the subscription. Owners get email alerts at 80% and 100% (actual) and 100% (forecast)."
+  type        = number
+  default     = 150
+}
+
+variable "budget_alert_emails" {
+  description = "Extra email addresses for budget alerts, on top of the subscription Owners."
+  type        = list(string)
+  default     = []
+}
+
+variable "app_dns_label" {
+  description = "DNS label for the reserved app IP: <label>.<region>.cloudapp.azure.com. Must be unique in the region."
+  type        = string
+  default     = "jetops-gold-9260b4e3"
+}
+
 variable "aks_cluster_name" {
   description = "The name of the Aviator Core AKS cluster"
   type        = string

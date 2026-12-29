@@ -193,6 +193,7 @@ For live KPI validation, use the repo-managed agent `fleet-maintenance-copilot-a
 |   |-- variables.tf
 |   `-- maintenance_notebook_job_chain.json
 |-- foundry/
+|   |-- main.tf, security.tf, roles.tf   (Foundry account/project/deployments, Prompt Shields, Defender, roles)
 |   |-- fleet_maintenance_copilot_setup.md
 |   `-- agent_version_comparison.json
 |-- scripts/
@@ -212,6 +213,7 @@ For live KPI validation, use the repo-managed agent `fleet-maintenance-copilot-a
 |   |-- deployment.yaml
 |   `-- requirements.txt
 |-- lakehouse/
+|   |-- demo_state.tf
 |   |-- herbalife_databricks_workspace.tf
 |   |-- herbalife_eventhub.tf
 |   |-- herbalife_monitor.tf
@@ -318,59 +320,37 @@ az acr build --resource-group rg-aviator-core-prod --registry aviatoracrjetops01
 
 The container definition is in [app/Dockerfile](app/Dockerfile).
 
-## Cost Management: Pausing Infra Between Demos
+## Demo Operations: Shutting Down Between Demos
 
-This is a demo project, not a 24/7 service, but several resources bill by the hour whether or not they're actually in use: AKS, the SQL server's private-endpoint networking, Event Hubs Standard, and the Stream Analytics job.
+This is a demo and AI-security test environment, not a 24/7 service. It is shut down between demos and brought back with one click, well within a 5-hour notice window.
 
-**Quick pause (no Terraform, minutes to resume):** stop the two biggest idle costs and start them again before a demo. Nothing is deleted.
+| Workflow | What it does | Time |
+|---|---|---|
+| **Demo Down** ([demo-down.yml](.github/workflows/demo-down.yml)) | Tags the environment `demo-state=down`, stops Stream Analytics, deletes AI Search and the Databricks workspace, turns off Event Hubs capture, stops AKS. Also runs **every night at 11 PM Central**. | ~10 min |
+| **Demo Up** ([demo-up.yml](.github/workflows/demo-up.yml)) | Tags `demo-state=up`, starts AKS, recreates Search / Databricks workspace / capture, redeploys the Databricks cluster, notebooks and jobs, rebuilds the Search index, refreshes the Foundry connections, smoke tests the dashboard and the agent. | ~30-40 min |
+| **Foundry** ([foundry.yml](.github/workflows/foundry.yml)) | Plans (and on request applies) [foundry/](foundry/): account, project, model deployments, content filters / Prompt Shields, diagnostics, Defender for AI, CI roles. Never auto-applies. | ~3 min |
 
-```powershell
-# Pause
-az aks stop -g rg-aviator-core-prod -n aks-aviator-core
-az stream-analytics job stop -g rg-herbalife-dev-core -n herbalife-stream-job
+Run them from **Actions > workflow > Run workflow**. Demo Up inputs:
 
-# Resume
-az aks start -g rg-aviator-core-prod -n aks-aviator-core
-az stream-analytics job start -g rg-herbalife-dev-core -n herbalife-stream-job --output-start-mode JobStartTime
-```
+- `keep_up_until` (YYYY-MM-DD) skips the nightly shutdown through that date, for multi-day demos or late-evening sessions.
+- `publish_agent` publishes a new agent version (needed once after the static-IP change, or after editing the agent's tools or instructions).
+- `start_stream_analytics` also starts the streaming job (it bills while running).
 
-**Full teardown:** [scripts/demo_down.ps1](scripts/demo_down.ps1) and [scripts/demo_up.ps1](scripts/demo_up.ps1) cycle the billed resources via `terraform destroy -target=...` / `terraform apply`, so you can tear the billed pieces down between demos and rebuild before the next one without losing any data.
+**How the switch works.** The `demo-state` tag on `rg-jetops-tfstate-rebuild` is read by every lakehouse plan ([lakehouse/demo_state.tf](lakehouse/demo_state.tf)), so a push to `main` while the demo is down keeps Search, the Databricks workspace and capture off instead of recreating them, and [deploy.yml](.github/workflows/deploy.yml) doesn't start AKS. A missing tag counts as `up`. Demo Down only applies a plan whose deletions are limited to Search and the Databricks workspace; Demo Up refuses any plan that deletes something. Demo Up and Demo Down share the `demo-ops` concurrency group, so they never overlap; push-triggered Terraform runs wait on the state lock instead.
 
-**Destroyed by `demo_down.ps1`, recreated by `demo_up.ps1`:**
+**Stays up and keeps billing while down:** SQL database (serverless, auto-pauses after 1 hour, so storage only), Event Hubs namespace, Container Registry, storage accounts, the static public IP (~$4/mo), Log Analytics, and the Foundry account (pay-per-token, ~$0 idle). Data is never deleted: lakehouse tables live in storage and the Search index is rebuilt from source.
 
-- Root: AKS, Container Registry, VNets/subnets/NSGs, private endpoints/DNS, identities, role assignments
-- Lakehouse: the Event Hubs namespace, the Stream Analytics job, and the Function App (pulled in automatically because its `app_settings` reference the Event Hub connection string directly)
+**Static app address.** The dashboard and Gold API stay on `http://jetops-gold-9260b4e3.eastus2.cloudapp.azure.com/` across AKS stop/start ([public_ip.tf](public_ip.tf) plus the service annotations in [app/deployment.yaml](app/deployment.yaml)), so the Foundry connection and the agent's OpenAPI tool don't need updating after each bring-back.
 
-**Kept persistent, never destroyed:**
+**Cost guardrail.** [budget.tf](budget.tf) emails the subscription owners at 80% and 100% of `monthly_budget_usd` (actual spend) and at 100% (forecast).
 
-- Both resource groups
-- The SQL server and `db-airplane-maintenance` database
-- Both storage accounts (`stherbalifedev001` and the Function App's storage) and their containers
-- The Databricks workspace and Azure AI Search — cycling the workspace saves nothing (no direct hourly charge), and destroying Search would wipe the RAG index
+**Assigning the Databricks cluster to you.** When Demo Up recreates the workspace it runs as the CI service principal. Set the repo variable `DATABRICKS_DEMO_USER` (Settings > Secrets and variables > Actions > Variables) to your Databricks user name, and the cluster and jobs are assigned to you and you're added as a workspace admin.
 
-**Not covered by either script:**
+**Scheduled workflows** are disabled by GitHub after 60 days without repository activity; re-enable Demo Down from the Actions tab if that happens.
 
-- [databricks_cluster/](databricks_cluster/) — a separate Terraform state that needs its own `DATABRICKS_HOST`/`DATABRICKS_TOKEN`; the cluster already has `autotermination_minutes = 30`, so it isn't a flat 24/7 charge worth cycling
-- The Gold API Container App (`jetops-gold-api` / `jetops-gold-api-env`) and the AI Foundry account/project — these were created outside this repo's Terraform (not in either state) and keep running regardless of `demo_down.ps1`
+**First-time setup (once):** run the Foundry workflow with `apply` ticked (it adopts the existing Foundry resources and gives the CI principal its Foundry roles), then run Demo Up with `publish_agent` ticked.
 
-Usage:
-
-```powershell
-# Tearing down — any value works, Terraform never reads it back on a destroy
-$env:TF_VAR_sql_admin_password = "placeholder"
-.\scripts\demo_down.ps1
-```
-
-```powershell
-# Rebuilding — sql_admin_password MUST be the real current password, since the
-# SQL server was never destroyed; a mismatch silently resets its credential.
-$env:TF_VAR_sql_admin_password = "<the real, current SQL admin password>"
-.\scripts\demo_up.ps1
-```
-
-The `-target` lists inside `demo_down.ps1` are hand-maintained against the current `.tf` files. If resources are added or renamed in root or `lakehouse/`, update those lists too, or the surgical destroy will drift out of sync with what's actually deployed.
-
-**Watch out for CI undoing the teardown.** [.github/workflows/deploy.yml](.github/workflows/deploy.yml) runs `terraform apply` in root on every push to `main` that touches its trigger paths. It used to be a `paths-ignore` denylist that missed things like `scripts/**` and `README.md` — pushing changes to either would retrigger the workflow and silently recreate everything `demo_down.ps1` had just torn down. It's now a `paths` allowlist scoped to root's actual `.tf` files, so unrelated pushes (docs, scripts, lakehouse changes) no longer touch it. Still, avoid pushing changes to the listed root `.tf` files while intentionally torn down between demos — that will bring root back up via CI regardless of `demo_down.ps1`.
+The legacy [scripts/demo_down.ps1](scripts/demo_down.ps1) / [scripts/demo_up.ps1](scripts/demo_up.ps1) (full `terraform destroy -target` teardown of root and lakehouse) predate this setup and aren't needed with the workflows above.
 
 ## Key Configuration
 

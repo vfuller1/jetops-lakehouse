@@ -13,6 +13,16 @@ output "aks_control_plane_fqdn" {
   value       = azurerm_kubernetes_cluster.aviator_core.fqdn
 }
 
+output "app_public_ip" {
+  description = "Reserved public IP of the dashboard / Gold API"
+  value       = azurerm_public_ip.aviator_app.ip_address
+}
+
+output "app_url" {
+  description = "Stable URL of the dashboard / Gold API"
+  value       = "http://${azurerm_public_ip.aviator_app.fqdn}"
+}
+
 output "hub_vnet_id" {
   description = "The ID of the Hub VNet for future peering"
   value       = azurerm_virtual_network.hub.id
