@@ -326,15 +326,18 @@ This is a demo and AI-security test environment, not a 24/7 service. It is shut 
 
 | Workflow | What it does | Time |
 |---|---|---|
-| **Demo Down** ([demo-down.yml](.github/workflows/demo-down.yml)) | Tags the environment `demo-state=down`, stops Stream Analytics, deletes AI Search and the Databricks workspace, turns off Event Hubs capture, stops AKS. Also runs **every night at 11 PM Central**. | ~10 min |
-| **Demo Up** ([demo-up.yml](.github/workflows/demo-up.yml)) | Tags `demo-state=up`, starts AKS, recreates Search / Databricks workspace / capture, redeploys the Databricks cluster, notebooks and jobs, rebuilds the Search index, refreshes the Foundry connections, smoke tests the dashboard and the agent. | ~30-40 min |
+| **Demo Down** ([demo-down.yml](.github/workflows/demo-down.yml)) | Tags the environment `demo-state=down`, stops Stream Analytics, deletes AI Search and the Databricks workspace, turns off Event Hubs capture, stops AKS. Also runs **every night at 11 PM Central**. | ~12 min from up (~1 min if already down) |
+| **Demo Up** ([demo-up.yml](.github/workflows/demo-up.yml)) | Tags `demo-state=up`, starts AKS, recreates Search / Databricks workspace / capture, redeploys the Databricks cluster, notebooks and jobs, rebuilds the Search index, refreshes the Foundry connections, smoke tests the dashboard and the agent. | ~13 min from cold (~4 min if already up) |
 | **Foundry** ([foundry.yml](.github/workflows/foundry.yml)) | Plans (and on request applies) [foundry/](foundry/): account, project, model deployments, content filters / Prompt Shields, diagnostics, Defender for AI, CI roles. Never auto-applies. | ~3 min |
 
 Run them from **Actions > workflow > Run workflow**. Demo Up inputs:
 
 - `keep_up_until` (YYYY-MM-DD) skips the nightly shutdown through that date, for multi-day demos or late-evening sessions.
-- `publish_agent` publishes a new agent version (needed once after the static-IP change, or after editing the agent's tools or instructions).
+- `redeploy_databricks` (default on) redeploys the cluster, notebooks and jobs into the recreated workspace. Untick it only if the workspace was kept (`keep_databricks_when_down`).
+- `publish_agent` publishes a new agent version (needed after editing the agent's tools or instructions; not needed for a routine bring-back because the app address is static).
 - `start_stream_analytics` also starts the streaming job (it bills while running).
+
+Both workflows are safe to run when the environment is already in the requested state; they just confirm it.
 
 **How the switch works.** The `demo-state` tag on `rg-jetops-tfstate-rebuild` is read by every lakehouse plan ([lakehouse/demo_state.tf](lakehouse/demo_state.tf)), so a push to `main` while the demo is down keeps Search, the Databricks workspace and capture off instead of recreating them, and [deploy.yml](.github/workflows/deploy.yml) doesn't start AKS. A missing tag counts as `up`. Demo Down only applies a plan whose deletions are limited to Search and the Databricks workspace; Demo Up refuses any plan that deletes something. Demo Up and Demo Down share the `demo-ops` concurrency group, so they never overlap; push-triggered Terraform runs wait on the state lock instead.
 
@@ -350,7 +353,9 @@ Run them from **Actions > workflow > Run workflow**. Demo Up inputs:
 
 **Scheduled workflows** are disabled by GitHub after 60 days without repository activity; re-enable Demo Down from the Actions tab if that happens.
 
-**First-time setup (once):** run the Foundry workflow with `apply` ticked (it adopts the existing Foundry resources and gives the CI principal its Foundry roles), then run Demo Up with `publish_agent` ticked.
+**First-time setup (done 2026-12-28):** run the Foundry workflow with `apply` ticked (it adopts the existing Foundry resources and gives the CI principal its Foundry roles), then run Demo Up with `publish_agent` ticked. Only needed again if the Foundry account or the agent is recreated.
+
+**Checking the agent after a bring-back:** `python scripts/demo_questions.py 1` from Cloud Shell asks the published agent a question through the project endpoint (the "Copilot" label in its output is the agent's name, not GitHub Copilot). Or open the agent's playground in the Foundry portal: project `fleet-maintenance-copilot` under the `jetops-lakehouse` subscription, signed in with the subscription's account rather than a work account.
 
 The legacy [scripts/demo_down.ps1](scripts/demo_down.ps1) / [scripts/demo_up.ps1](scripts/demo_up.ps1) (full `terraform destroy -target` teardown of root and lakehouse) predate this setup and aren't needed with the workflows above.
 
@@ -388,6 +393,8 @@ Common variables used by [app/app.py](app/app.py) and [app/gold_kpi_service.py](
 - OpenAPI-based tool wiring for Azure AI Foundry
 - Azure AI Search RAG over maintenance history, wired as a second Foundry agent tool
 - A practical maintenance-copilot test path in Foundry
+- AI security controls as code: Prompt Shields (jailbreak and indirect-attack detection), content filters, Defender for AI and request logging to Log Analytics, all in [foundry/](foundry/)
+- A tag-driven on/off switch for the whole environment (Demo Up / Demo Down), serverless SQL and a subscription budget, so the demo costs close to nothing between sessions
 
 ## Current Gaps
 
