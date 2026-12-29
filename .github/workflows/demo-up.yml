@@ -262,9 +262,14 @@ jobs:
     - name: Smoke Test
       shell: bash
       run: |
-        code=$(curl --silent --max-time 15 -o /dev/null -w '%{http_code}' "http://$APP_HOST/")
-        echo "Dashboard HTTP $code"
-        [ "$code" = "200" ] || { echo "::error::Dashboard returned $code"; exit 1; }
+        # First dashboard hit wakes the serverless SQL database (about a minute), so retry.
+        for attempt in $(seq 1 10); do
+          code=$(curl --silent --max-time 60 -o /dev/null -w '%{http_code}' "http://$APP_HOST/" || true)
+          echo "Attempt $attempt: dashboard HTTP ${code:-timeout}"
+          [ "$code" = "200" ] && break
+          sleep 20
+        done
+        [ "$code" = "200" ] || { echo "::error::Dashboard never returned 200"; exit 1; }
         python scripts/demo_questions.py 2
 
     - name: Summary

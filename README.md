@@ -340,6 +340,8 @@ Run them from **Actions > workflow > Run workflow**. Demo Up inputs:
 
 **Stays up and keeps billing while down:** SQL database (serverless, auto-pauses after 1 hour, so storage only), Event Hubs namespace, Container Registry, storage accounts, the static public IP (~$4/mo), Log Analytics, and the Foundry account (pay-per-token, ~$0 idle). Data is never deleted: lakehouse tables live in storage and the Search index is rebuilt from source.
 
+**Change SQL database settings only while the demo is up.** The SQL server is private-endpoint only, so nothing can wake the paused database from a runner, and the azurerm provider waits for the database to report `Online` after any change to `azurerm_mssql_database` (it timed out after 60 minutes once). The fix if it happens: `terraform apply -refresh-only` on the root, then re-run the job.
+
 **Static app address.** The dashboard and Gold API stay on `http://jetops-gold-9260b4e3.eastus2.cloudapp.azure.com/` across AKS stop/start ([public_ip.tf](public_ip.tf) plus the service annotations in [app/deployment.yaml](app/deployment.yaml)), so the Foundry connection and the agent's OpenAPI tool don't need updating after each bring-back.
 
 **Cost guardrail.** [budget.tf](budget.tf) emails the subscription owners at 80% and 100% of `monthly_budget_usd` (actual spend) and at 100% (forecast).
